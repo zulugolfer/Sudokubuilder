@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f2eb;
+      --surface: #ffffff;
+      --border-light: rgba(0,0,0,0.10);
+      --border-strong: rgba(0,0,0,0.45);
+      --text: #1a1814;
+      --text-muted: #7a756a;
+      --accent: #2c5f8a;
+      --accent-bg: #e8f0f8;
+      --error: #8a2c2c;
+      --error-bg: #f8e8e8;
+      --success: #2c6e3f;
+      --success-bg: #e8f5ed;
+      --highlight: #f0ece2;
+    }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    header p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .top-bar select, .top-bar button {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      padding: 7px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .top-bar button:hover { background: var(--highlight); }
+    .top-bar button:active { transform: scale(0.97); }
+
+    .stat {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .stat span { color: var(--text); font-weight: 500; }
+
+    .board-wrap {
+      border: 2px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--border-strong);
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 1px;
+    }
+
+    .cell {
+      background: var(--surface);
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(13px, 3.5vw, 22px);
+      font-weight: 500;
+      cursor: pointer;
+      position: relative;
+      border-right: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+      transition: background 0.08s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .cell.box-right  { border-right:  2px solid var(--border-strong); }
+    .cell.box-bottom { border-bottom: 2px solid var(--border-strong); }
+
+    .cell.given   { color: var(--text); }
+    .cell.user    { color: var(--accent); }
+    .cell.error   { color: var(--error) !important; background: var(--error-bg) !important; }
+    .cell.selected  { background: var(--accent-bg) !important; }
+    .cell.highlight { background: var(--highlight); }
+
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      grid-template-rows: repeat(3,1fr);
+      width: 100%; height: 100%;
+      padding: 2px;
+    }
+    .note-n {
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(5px, 1.2vw, 9px);
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .ctrl-btn {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      padding: 7px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .ctrl-btn:hover { background: var(--highlight); }
+    .ctrl-btn:active { transform: scale(0.97); }
+    .ctrl-btn.active { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+
+    #status { margin-left: auto; font-size: 13px; color: var(--text-muted); }
+
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .num-btn {
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(14px, 3vw, 20px);
+      font-weight: 500;
+      padding: 10px 4px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-align: center;
+    }
+    .num-btn:hover { background: var(--highlight); }
+    .num-btn:active { transform: scale(0.95); }
+
+    #win-msg {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 1.5rem;
+      background: var(--success-bg);
+      border: 1px solid var(--success);
+      border-radius: 6px;
+      text-align: center;
+    }
+    #win-msg h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.8rem;
+      font-weight: 400;
+      color: var(--success);
+      margin-bottom: 8px;
+    }
+    #win-msg p { font-size: 13px; color: var(--success); margin-bottom: 14px; }
+    #win-msg button {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      padding: 8px 20px;
+      border: 1px solid var(--success);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--success);
+      cursor: pointer;
+    }
+    #win-msg button:hover { background: var(--success-bg); }
+
+    footer {
+      margin-top: 2.5rem;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Sudoku</h1>
+  <p>Built with Claude</p>
+</header>
+
+<div class="container">
+  <div class="top-bar">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select id="diff-sel">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <button onclick="newGame()">↺ New game</button>
+    </div>
+    <div class="stat">Mistakes: <span id="mistakes">0</span>/3</div>
+  </div>
+
+  <div class="board-wrap" id="board"></div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="notes-btn" onclick="toggleNotes()">✎ Notes</button>
+    <button class="ctrl-btn" onclick="eraseCell()">⌫ Erase</button>
+    <button class="ctrl-btn" onclick="hintCell()">💡 Hint</button>
+    <div id="status"></div>
+  </div>
+
+  <div class="numpad" id="numpad"></div>
+
+  <div id="win-msg">
+    <h2>Puzzle solved!</h2>
+    <p>Excellent work — the grid is complete.</p>
+    <button onclick="newGame()">Play again</button>
+  </div>
+</div>
+
+<footer>Use arrow keys to navigate · keyboard 1–9 to enter · Backspace to erase</footer>
+
+<script>
+let solution=[], puzzle=[], userGrid=[], notes=[], selected=null, notesMode=false, mistakes=0, gameOver=false;
+
+const PUZZLES = {
+  easy:[
+    "530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+    "200080300060070084030500209000105408000000000402706000301007040720040060004010003",
+    "010020300004005060070000008006900070000800000080007900900000010050600200003040050"
+  ],
+  medium:[
+    "000000907000420180000705026100904000050000040000507009920108000034059000507000000",
+    "020000000000600003074080000000003002080040010600500000000010780500009000000000040",
+    "000700000100000000000430200000000006000509040000000700807000024000010003000000000"
+  ],
+  hard:[
+    "800000000003600000070090200060005300400803001005200060000080006000009003000600850",
+    "000000000000003085001020000000507000004000100090000000500000073002010000000040009",
+    "400000805030000000000700000020000060000080400000010000000603070500200000104000000"
+  ]
+};
+
+function solveSudoku(board) {
+  const b=board.slice();
+  function ok(pos,n){
+    const r=Math.floor(pos/9),c=pos%9;
+    for(let i=0;i<9;i++){if(b[r*9+i]===n||b[i*9+c]===n)return false;}
+    const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+    for(let rr=br;rr<br+3;rr++)for(let cc=bc;cc<bc+3;cc++)if(b[rr*9+cc]===n)return false;
+    return true;
+  }
+  function solve(){
+    const pos=b.indexOf(0);
+    if(pos===-1)return true;
+    for(let n=1;n<=9;n++){if(ok(pos,n)){b[pos]=n;if(solve())return true;b[pos]=0;}}
+    return false;
+  }
+  solve(); return b;
+}
+
+function newGame() {
+  const diff=document.getElementById('diff-sel').value;
+  const pool=PUZZLES[diff];
+  const str=pool[Math.floor(Math.random()*pool.length)];
+  puzzle=str.split('').map(Number);
+  solution=solveSudoku(puzzle.slice());
+  userGrid=puzzle.slice();
+  notes=Array.from({length:81},()=>new Set());
+  selected=null; mistakes=0; gameOver=false; notesMode=false;
+  document.getElementById('mistakes').textContent='0';
+  document.getElementById('status').textContent='';
+  document.getElementById('win-msg').style.display='none';
+  document.getElementById('notes-btn').classList.remove('active');
+  renderBoard(); renderNumpad();
+}
+
+function renderBoard() {
+  const board=document.getElementById('board');
+  board.innerHTML='';
+  for(let i=0;i<81;i++){
+    const row=Math.floor(i/9),col=i%9;
+    const cell=document.createElement('div');
+    cell.className='cell';
+    if(col===2||col===5)cell.classList.add('box-right');
+    if(row===2||row===5)cell.classList.add('box-bottom');
+
+    if(puzzle[i]!==0){
+      cell.classList.add('given');
+      cell.textContent=puzzle[i];
+    } else if(userGrid[i]!==0){
+      cell.classList.add('user');
+      if(userGrid[i]!==solution[i])cell.classList.add('error');
+      cell.textContent=userGrid[i];
+    } else if(notes[i].size>0){
+      const ng=document.createElement('div');
+      ng.className='notes-grid';
+      for(let n=1;n<=9;n++){
+        const nd=document.createElement('div');
+        nd.className='note-n';
+        nd.textContent=notes[i].has(n)?n:'';
+        ng.appendChild(nd);
+      }
+      cell.appendChild(ng);
+    }
+
+    if(selected===i){
+      cell.classList.add('selected');
+    } else if(selected!==null){
+      const sr=Math.floor(selected/9),sc=selected%9;
+      const sbr=Math.floor(sr/3),sbc=Math.floor(sc/3);
+      if(row===sr||col===sc||(Math.floor(row/3)===sbr&&Math.floor(col/3)===sbc))
+        cell.classList.add('highlight');
+      if(puzzle[selected]===0&&userGrid[selected]>0&&userGrid[i]===userGrid[selected]&&userGrid[i]===solution[i])
+        cell.classList.add('highlight');
+    }
+
+    cell.addEventListener('click',()=>{if(!gameOver){selected=i;renderBoard();}});
+    board.appendChild(cell);
+  }
+}
+
+function renderNumpad(){
+  const np=document.getElementById('numpad');
+  np.innerHTML='';
+  for(let n=1;n<=9;n++){
+    const btn=document.createElement('div');
+    btn.className='num-btn';
+    btn.textContent=n;
+    btn.addEventListener('click',()=>enterNum(n));
+    np.appendChild(btn);
+  }
+}
+
+function enterNum(n){
+  if(selected===null||gameOver||puzzle[selected]!==0)return;
+  if(notesMode){
+    if(userGrid[selected]!==0)return;
+    notes[selected].has(n)?notes[selected].delete(n):notes[selected].add(n);
+  } else {
+    notes[selected].clear();
+    userGrid[selected]=n;
+    if(n!==solution[selected]){
+      mistakes++;
+      document.getElementById('mistakes').textContent=mistakes;
+      if(mistakes>=3){gameOver=true;document.getElementById('status').textContent='Game over!';}
+    } else {
+      clearNotes(selected,n);
+      if(isPuzzleSolved()){document.getElementById('win-msg').style.display='block';gameOver=true;}
+    }
+  }
+  renderBoard();
+}
+
+function clearNotes(pos,num){
+  const r=Math.floor(pos/9),c=pos%9,br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+  for(let i=0;i<9;i++){notes[r*9+i].delete(num);notes[i*9+c].delete(num);}
+  for(let rr=br;rr<br+3;rr++)for(let cc=bc;cc<bc+3;cc++)notes[rr*9+cc].delete(num);
+}
+
+function eraseCell(){
+  if(selected===null||puzzle[selected]!==0||gameOver)return;
+  userGrid[selected]=0;notes[selected].clear();renderBoard();
+}
+
+function hintCell(){
+  if(selected===null||puzzle[selected]!==0||gameOver)return;
+  userGrid[selected]=solution[selected];
+  notes[selected].clear();
+  clearNotes(selected,solution[selected]);
+  if(isPuzzleSolved()){document.getElementById('win-msg').style.display='block';gameOver=true;}
+  renderBoard();
+}
+
+function toggleNotes(){
+  notesMode=!notesMode;
+  document.getElementById('notes-btn').classList.toggle('active',notesMode);
+}
+
+function isPuzzleSolved(){
+  for(let i=0;i<81;i++)if(userGrid[i]!==solution[i])return false;
+  return true;
+}
+
+document.addEventListener('keydown',e=>{
+  if(gameOver)return;
+  if(e.key>='1'&&e.key<='9')enterNum(parseInt(e.key));
+  if(e.key==='Backspace'||e.key==='Delete')eraseCell();
+  if(selected!==null){
+    const r=Math.floor(selected/9),c=selected%9;
+    if(e.key==='ArrowUp'&&r>0){selected-=9;e.preventDefault();}
+    if(e.key==='ArrowDown'&&r<8){selected+=9;e.preventDefault();}
+    if(e.key==='ArrowLeft'&&c>0){selected--;e.preventDefault();}
+    if(e.key==='ArrowRight'&&c<8){selected++;e.preventDefault();}
+    renderBoard();
+  }
+});
+
+newGame();
+</script>
+</body>
+</html>
